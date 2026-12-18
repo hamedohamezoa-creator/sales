@@ -1412,7 +1412,76 @@ function buildStaffLink(){
 
 /* ---------- staff view ---------- */
 var staffMode = false, staffFromApp = false, linkData = null, staffName = null;
+var lyGoTarget = "ly";
 
+function parseSchHash(){
+  var m = (location.hash || "").match(/^#sch=(.+)$/);
+  if(!m) return null;
+  try{
+    var o = JSON.parse(b64d(m[1]));
+    if(o && o.n && o.n.length && o.d) return o;
+  }catch(e){}
+  return null;
+}
+function applySchPayload(o){
+  var mk = String(o.m || state.monthKey || monthOf(todayISO()));
+  if(!/^\d{4}-\d{2}$/.test(mk)) return false;
+  var team = o.n || [], dd = o.d || {}, start = Number(o.s || 1);
+  if(!team.length || !isFinite(start)) return false;
+  if(!state.team) state.team = [];
+  if(!state.sched) state.sched = {};
+  if(!state.schedEdits) state.schedEdits = {};
+  var dim = daysInMonth(mk), added = 0, filled = 0, kept = 0, i, j;
+  /* match each name in the link to the name he already has, so spelling differences don't create twins */
+  var mapName = {};
+  for(i=0;i<team.length;i++){
+    var want = String(team[i]), hit = "", best = 99, k;
+    for(k=0;k<state.team.length;k++){
+      var t = state.team[k];
+      if(normName(t) === normName(want)){ hit = t; break; }
+      var dv = lev(normName(want), normName(t));
+      if(dv < best){ best = dv; hit = (dv <= 1) ? t : ""; }
+    }
+    if(!hit){ state.team.push(want); hit = want; added++; }
+    mapName[want] = hit;
+  }
+  state.teamManual = true;
+  for(i=0;i<team.length;i++){
+    var n = mapName[String(team[i])], str = String(dd[team[i]] || "");
+    for(j=0;j<str.length;j++){
+      var day = start + j;
+      if(day < 1 || day > dim) continue;
+      var ds = mk + "-" + p2(day);
+      if(!state.sched[ds]) state.sched[ds] = {};
+      if(state.schedEdits[ds + "|" + n]){ kept++; continue; }
+      var c = LETTER_CODE[str.charAt(j)] || "";
+      if(c){ state.sched[ds][n] = c; filled++; }
+      else delete state.sched[ds][n];
+      markEdit(ds, n);
+    }
+  }
+  for(var k in state.sched){
+    if(!state.sched.hasOwnProperty(k)) continue;
+    var row = state.sched[k], any = false;
+    for(var q in row){ if(row.hasOwnProperty(q) && row[q]) any = true; }
+    if(!any) delete state.sched[k];
+  }
+  if(state.monthKey !== mk) state.monthKey = mk;
+  save(); renderAll(); renderSched();
+  var from = start, to = Math.min(start + 7 - 1, dim);
+  var html = [];
+  html.push("الجدول ✓ <b>" + (to - from + 1) + " أيام</b> من " + p2(from) + "/" + mk.slice(5,7) +
+            " لـ " + p2(to) + "/" + mk.slice(5,7) + "، و<b>" + team.length + " أسماء</b>.");
+  if(kept) html.push("سِبت " + kept + " خانة زي ما هي لأنك ظبطتها بنفسك.");
+  if(added) html.push("ضفت " + added + " اسم جديد على أسماء الجدول.");
+  html.push("الأسماء: " + team.map(function(n){ return mapName[String(n)]; }).join(" · "));
+  html.push("شوف تبويب «الجدول» وتأكد إن الأسماء هي هي.");
+  el.lyMsg.innerHTML = html.join("<br>");
+  lyGoTarget = "sched";
+  el.lyOver.classList.add("on");
+  window.scrollTo(0,0);
+  return true;
+}
 function parseLyHash(){
   var m = (location.hash || "").match(/^#ly=(.+)$/);
   if(!m) return null;
@@ -2209,7 +2278,7 @@ function impSaveAll(){
 el.lyGo.addEventListener("click", function(){
   el.lyOver.classList.remove("on");
   try{ history.replaceState(null, "", location.pathname + location.search); }catch(e){ location.hash = ""; }
-  switchTab("ly");
+  switchTab(lyGoTarget || "ly");
 });
 el.importPhoto.addEventListener("click", function(){
   el.photoFile.setAttribute("capture", "environment");
@@ -2252,17 +2321,22 @@ applySeed(); migrate(); save();
 curDate = firstOpenDay();
 linkData = parseHash();
 var lyData = parseLyHash();
+var schData = parseSchHash();
 if(linkData){
   enterStaff(false);
 }else if(lyData && applyLyPayload(lyData)){
   /* numbers written, confirmation on screen */
+}else if(schData && applySchPayload(schData)){
+  /* schedule written, confirmation on screen */
 }else{
   renderAll();
   switchTab("today");
 }
 window.addEventListener("hashchange", function(){
   var d = parseHash();
-  if(d && !staffMode){ linkData = d; enterStaff(false); }
+  if(d && !staffMode){ linkData = d; enterStaff(false); return; }
+  var sd = parseSchHash();
+  if(sd && !staffMode) applySchPayload(sd);
 });
 })();
 </script>
