@@ -810,15 +810,40 @@ function reportName(n){
   if(Object.prototype.hasOwnProperty.call(rn, n) && String(rn[n]).trim() !== "") return String(rn[n]).trim();
   return n ? (n.charAt(0).toUpperCase() + n.slice(1)) : "";
 }
+function shiftCode(v){
+  var c = String(v === null || v === undefined ? "" : v).replace(/\s+/g," ").trim().toUpperCase();
+  if(c === "AM" || c === "MOR" || c === "MORNING") return "AM";
+  if(c === "PM" || c === "NIGHT" || c === "NAIT") return "PM";
+  if(c === "BTW" || c === "BETWEEN") return "BTW";
+  if(c === "OFF" || c === "DAY OFF" || c === "DAYOFF") return "Off";
+  return "";
+}
 function gridNamesBlock(ds){
   var team = state.team || [], row = (state.sched && state.sched[ds]) || {};
   var g = {AM:[], BTW:[], PM:[], Off:[]}, any = false;
   var mgr = String(state.manager || "").trim();
+  /* the row can be keyed with a different spelling than the team list, so match by normalized name too */
+  var keys = [], rk;
+  for(rk in row){ if(row.hasOwnProperty(rk) && has(row[rk])) keys.push(rk); }
+  function rowVal(nm){
+    if(has(row[nm])) return row[nm];
+    var want = normName(nm), k;
+    for(k=0;k<keys.length;k++){
+      if(normName(keys[k]) === want) return row[keys[k]];
+    }
+    return "";
+  }
+  var seen = {};
   for(var i=0;i<team.length;i++){
-    var n = team[i], c = row[n] || "";
+    var n = String(team[i]);
+    var raw = rowVal(n);
+    var c = shiftCode(raw);
     if(!c) continue;
     any = true;
-    if(mgr && n === mgr) continue;
+    var key = normName(n);
+    if(seen[key]) continue;
+    seen[key] = 1;
+    if(mgr && key === normName(mgr)) continue;
     if(g[c]) g[c].push(reportName(n));
   }
   if(!any) return "";
