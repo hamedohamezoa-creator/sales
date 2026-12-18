@@ -1,5 +1,5 @@
-/* خدمة العمل بدون إنترنت — نسخة 17 */
-var CACHE = 'sales-app-v17';
+/* خدمة العمل بدون إنترنت — نسخة 18 */
+var CACHE = 'sales-app-v18';
 var ASSETS = [
   './',
   './index.html',
