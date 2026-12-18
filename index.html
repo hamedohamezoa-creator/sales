@@ -1432,18 +1432,35 @@ function applySchPayload(o){
   if(!state.sched) state.sched = {};
   if(!state.schedEdits) state.schedEdits = {};
   var dim = daysInMonth(mk), added = 0, filled = 0, kept = 0, i, j;
-  /* match each name in the link to the name he already has, so spelling differences don't create twins */
+  var replace = !!o.r;
   var mapName = {};
-  for(i=0;i<team.length;i++){
-    var want = String(team[i]), hit = "", best = 99, k;
-    for(k=0;k<state.team.length;k++){
-      var t = state.team[k];
-      if(normName(t) === normName(want)){ hit = t; break; }
-      var dv = lev(normName(want), normName(t));
-      if(dv < best){ best = dv; hit = (dv <= 1) ? t : ""; }
+  if(replace){
+    /* the link carries the whole team: drop every other name and start the covered days clean */
+    state.team = [];
+    for(i=0;i<team.length;i++) state.team.push(String(team[i]));
+    for(i=0;i<team.length;i++) mapName[String(team[i])] = String(team[i]);
+    for(j=0;j<7;j++){
+      var cd = start + j;
+      if(cd < 1 || cd > dim) continue;
+      var cds = mk + "-" + p2(cd);
+      delete state.sched[cds];
+      for(var ek in state.schedEdits){
+        if(state.schedEdits.hasOwnProperty(ek) && ek.indexOf(cds + "|") === 0) delete state.schedEdits[ek];
+      }
     }
-    if(!hit){ state.team.push(want); hit = want; added++; }
-    mapName[want] = hit;
+  }else{
+    /* match each name in the link to the name he already has, so spelling differences don't create twins */
+    for(i=0;i<team.length;i++){
+      var want = String(team[i]), hit = "", best = 99, k;
+      for(k=0;k<state.team.length;k++){
+        var t = state.team[k];
+        if(normName(t) === normName(want)){ hit = t; break; }
+        var dv = lev(normName(want), normName(t));
+        if(dv < best){ best = dv; hit = (dv <= 1) ? t : ""; }
+      }
+      if(!hit){ state.team.push(want); hit = want; added++; }
+      mapName[want] = hit;
+    }
   }
   state.teamManual = true;
   for(i=0;i<team.length;i++){
@@ -1472,6 +1489,7 @@ function applySchPayload(o){
   var html = [];
   html.push("الجدول ✓ <b>" + (to - from + 1) + " أيام</b> من " + p2(from) + "/" + mk.slice(5,7) +
             " لـ " + p2(to) + "/" + mk.slice(5,7) + "، و<b>" + team.length + " أسماء</b>.");
+  if(replace) html.push("الأسماء بقت " + team.length + " بس، وأي اسم تاني اتشال.");
   if(kept) html.push("سِبت " + kept + " خانة زي ما هي لأنك ظبطتها بنفسك.");
   if(added) html.push("ضفت " + added + " اسم جديد على أسماء الجدول.");
   html.push("الأسماء: " + team.map(function(n){ return mapName[String(n)]; }).join(" · "));
